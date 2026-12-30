@@ -28,7 +28,8 @@ def _calc_distances(preds, targets, mask, normalize):
     _mask[np.where((normalize == 0).sum(1))[0], :] = False
     distances = np.full((N, K), -1, dtype=np.float32)
     # handle invalid values
-    normalize[np.where(normalize <= 0)] = 1e6
+    # Keep zero-size entries intact for subsequent calls with other thresholds.
+    normalize = np.where(normalize <= 0, 1e6, normalize)
     distances[_mask] = np.linalg.norm(
         ((preds - targets) / normalize[:, None, :])[_mask], axis=-1)
     return distances.T
