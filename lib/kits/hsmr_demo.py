@@ -50,7 +50,8 @@ def load_inputs(args, MAX_IMG_W=1920, MAX_IMG_H=1080):
     inputs_meta = {'type': inputs_type}
     if inputs_type == 'video':
         inputs_meta['seq_name'] = inputs_path.stem
-        frames, _ = load_video(inputs_path)
+        frames, video_meta = load_video(inputs_path)
+        inputs_meta['fps'] = video_meta['fps']
         if frames.shape[1] > MAX_IMG_H:
             frames = flex_resize_video(frames, (MAX_IMG_H, -1), kp_mod=4)
         if frames.shape[2] > MAX_IMG_W:

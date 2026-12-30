@@ -71,7 +71,7 @@ def main():
         # Save rendering and dump results.
         if inputs_meta['type'] == 'video':
             seq_name = f'{pipeline.name}-' + inputs_meta['seq_name']
-            save_video(results, outputs_root / f'{seq_name}.mp4')
+            save_video(results, outputs_root / f'{seq_name}.mp4', fps=inputs_meta['fps'])
             # Dump data for each frame, here `i` refers to frames, `j` refers to image patches.
             dump_results = []
             cur_patch_j = 0
