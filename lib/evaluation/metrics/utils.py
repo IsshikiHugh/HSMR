@@ -65,7 +65,7 @@ def similarity_align_to(
     U, s, V = torch.svd(K) # (B', 3, 3), (B', 3), (B', 3, 3)
 
     # Construct Z that fixes the orientation of R to get det(R)=1.
-    Z = torch.eye(3, device=_device)[None].repeat(B, 1, 1) # (B', 3, 3)
+    Z = torch.eye(3, device=U.device, dtype=U.dtype)[None].repeat(B, 1, 1) # (B', 3, 3)
     Z[:, -1, -1] *= (U @ V.transpose(-1, -2)).det().sign()
 
     # Construct R.
@@ -105,7 +105,7 @@ def align_pcl(Y: torch.Tensor, X: torch.Tensor, weight=None, fixed_scale=False):
     - `t` (*, 3)
     '''
     *dims, N, _ = Y.shape
-    N = torch.ones(*dims, 1, 1) * N
+    N = Y.new_full((*dims, 1, 1), N)
 
     if weight is not None:
         Y = Y * weight
@@ -126,7 +126,7 @@ def align_pcl(Y: torch.Tensor, X: torch.Tensor, weight=None, fixed_scale=False):
     C = torch.matmul(y0.transpose(-1, -2), x0) / N  # (*, 3, 3)
     U, D, Vh = torch.linalg.svd(C)  # (*, 3, 3), (*, 3), (*, 3, 3)
 
-    S = torch.eye(3).reshape(*(1,) * (len(dims)), 3, 3).repeat(*dims, 1, 1)
+    S = torch.eye(3, device=U.device, dtype=U.dtype).reshape(*(1,) * (len(dims)), 3, 3).repeat(*dims, 1, 1)
     neg = torch.det(U) * torch.det(Vh.transpose(-1, -2)) < 0
     S[neg, 2, 2] = -1
 
@@ -134,7 +134,7 @@ def align_pcl(Y: torch.Tensor, X: torch.Tensor, weight=None, fixed_scale=False):
 
     D = torch.diag_embed(D)  # (*, 3, 3)
     if fixed_scale:
-        s = torch.ones(*dims, 1, device=Y.device, dtype=torch.float32)
+        s = Y.new_ones((*dims, 1))
     else:
         var = torch.sum(torch.square(x0), dim=(-1, -2), keepdim=True) / N  # (*, 1, 1)
         s = (
