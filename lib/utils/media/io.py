@@ -1,6 +1,7 @@
 import imageio
 import numpy as np
 
+from contextlib import closing
 from tqdm import tqdm
 from typing import Union, List
 from pathlib import Path
@@ -68,11 +69,11 @@ def load_video(
         fps = 30 # default fps
     else:
         print(f'Found {video_path} is a file. It will be regarded as a video file.')
-        reader = imageio.get_reader(video_path, format='FFMPEG')
-        frames = []
-        for frame in tqdm(reader, total=reader.count_frames()):
-            frames.append(frame)
-        fps = reader.get_meta_data()['fps']
+        with closing(imageio.get_reader(video_path, format='FFMPEG')) as reader:
+            frames = []
+            for frame in tqdm(reader, total=reader.count_frames()):
+                frames.append(frame)
+            fps = reader.get_meta_data()['fps']
     frames = np.stack(frames, axis=0) # (L, H, W, 3)
     meta = {
         'fps': fps,
@@ -100,8 +101,7 @@ def save_video(
         frames = flex_resize_video(frames, ratio=resize_ratio)
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
 
-    writer = imageio.get_writer(output_path, fps=fps, quality=quality)
     output_seq_name = str(output_path).split('/')[-1]
-    for frame in tqdm(frames, desc=f'Saving {output_seq_name}'):
-        writer.append_data(frame)
-    writer.close()
+    with closing(imageio.get_writer(output_path, fps=fps, quality=quality)) as writer:
+        for frame in tqdm(frames, desc=f'Saving {output_seq_name}'):
+            writer.append_data(frame)
