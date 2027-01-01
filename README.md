@@ -63,6 +63,8 @@ Quick start with videos:
 python exp/run_demo.py --input_path "data_inputs/demo/example_videos/gymnasts.mp4"
 ```
 
+If no person is detected in the entire input, the demo raises an error. For unattended runs, pass `--ignore_no_detections` to log a warning and skip that input without writing results. Empty input folders and detector failures with no usable detections still raise errors.
+
 > Tips: Rendering skeleton meshes is pretty slow. For videos, adding `--ignore_skel` or decrease `--max_instances` could boost the speed. Check `lib/kits/hsmr_demo.py:parse_args()` for more details.
 
 ## 🧱 Reproducibility

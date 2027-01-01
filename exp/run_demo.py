@@ -27,10 +27,13 @@ def main():
             detector_outputs = detector(raw_imgs)
 
         with monitor('Patching & Loading'):
-            patches, det_meta = imgs_det2patches(raw_imgs, *detector_outputs, args.max_instances)  # N * (256, 256, 3)
-        if len(patches) == 0:
-            get_logger(brief=True).error(f'🚫 No human instance detected. Please ensure the validity of your inputs!')
-            return -1
+            try:
+                patches, det_meta = imgs_det2patches(raw_imgs, *detector_outputs, args.max_instances)  # N * (256, 256, 3)
+            except NoDetectionsError as exc:
+                if not args.ignore_no_detections:
+                    raise
+                get_logger(brief=True).warning(f'{exc} Skipping recovery and export.')
+                return
         get_logger(brief=True).info(f'🔍 Totally {len(patches)} human instances are detected.')
 
 
@@ -102,4 +105,4 @@ def main():
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    main()
