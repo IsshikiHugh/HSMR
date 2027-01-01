@@ -31,6 +31,7 @@ def parse_args():
     parser.add_argument('--det_mis', type=int, default=512, help='The max image size for detector.')
     parser.add_argument('--rec_bs', type=int, default=300, help='The batch size for recovery.')
     parser.add_argument('--max_instances', type=int, default=5, help='Max instances activated in one image.')
+    parser.add_argument('--ignore_no_detections', action='store_true', help='Warn and skip recovery if no person is detected in the entire input.')
     parser.add_argument('--ignore_skel', action='store_true', help='Do not render skeleton to boost the rendering.')
     parser.add_argument('--have_caption', action='store_true', help='Add caption to the rendered images.')
     args = parser.parse_args()
@@ -77,6 +78,10 @@ def load_inputs(args, MAX_IMG_W=1920, MAX_IMG_H=1080):
     return raw_imgs, inputs_meta
 
 
+class NoDetectionsError(RuntimeError):
+    """The detector ran but no human instances passed the filters."""
+
+
 def imgs_det2patches(imgs, dets, downsample_ratios, max_instances_per_img):
     ''' Given the raw images and the detection results, return the image patches of human instances. '''
     assert len(imgs) == len(dets), f'L_img = {len(imgs)}, L_det = {len(dets)}'
@@ -92,12 +97,15 @@ def imgs_det2patches(imgs, dets, downsample_ratios, max_instances_per_img):
             bbx_cs_per_img.append(None)
             get_logger(brief=True).warning(f'No human detection results on image No.{i}.')
 
-    if any(n_patch_per_img):
-        bbx_cs = np.concatenate([x for x in bbx_cs_per_img if x is not None], axis=0)  # (N, 3), center-scale bounding boxes
-        patches = np.concatenate([x for x in patches_per_img if x is not None], axis=0)  # (N, 256, 256, 3)
-    else:
-        bbx_cs = np.empty((0, 3), dtype=np.float32)
-        patches = np.empty((0, 256, 256, 3), dtype=np.float32)
+    if not any(n_patch_per_img):
+        if len(imgs) == 0:
+            raise ValueError('No input images. Check the input path.')
+        if any(det is None for det in dets):
+            raise RuntimeError('No human instances detected. Detection failed on one or more images. Check the detector logs.')
+        raise NoDetectionsError('No human instances detected. Check the input and detector settings.')
+
+    bbx_cs = np.concatenate([x for x in bbx_cs_per_img if x is not None], axis=0)  # (N, 3), center-scale bounding boxes
+    patches = np.concatenate([x for x in patches_per_img if x is not None], axis=0)  # (N, 256, 256, 3)
 
     det_meta = {
             'n_patch_per_img' : n_patch_per_img,
