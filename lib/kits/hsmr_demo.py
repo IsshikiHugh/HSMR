@@ -47,16 +47,29 @@ def load_inputs(args, MAX_IMG_W=1920, MAX_IMG_H=1080):
     else: inputs_type = 'video' if Path(args.input_path).is_file() else 'imgs'
     get_logger(brief=True).info(f'🚚 Loading inputs from: {inputs_path}, regarded as <{inputs_type}>.')
 
+    def resize_to_fit(data, resize):
+        # Both a single image and a video end in (height, width, channels).
+        h, w = data.shape[-3:-1]
+        if w <= MAX_IMG_W and h <= MAX_IMG_H:
+            return data
+
+        scale = min(MAX_IMG_W / w, MAX_IMG_H / h)
+
+        # Keep four-pixel alignment where possible without rounding past a limit.
+        def aligned(size, limit):
+            bound = min(size, limit)
+            step = 4 if bound >= 4 else 1
+            return step * min(bound // step, max(1, round(size * scale / step)))
+
+        return resize(data, (aligned(w, MAX_IMG_W), aligned(h, MAX_IMG_H)))
+
     # 2. Load inputs.
     inputs_meta = {'type': inputs_type}
     if inputs_type == 'video':
         inputs_meta['seq_name'] = inputs_path.stem
         frames, video_meta = load_video(inputs_path)
         inputs_meta['fps'] = video_meta['fps']
-        if frames.shape[1] > MAX_IMG_H:
-            frames = flex_resize_video(frames, (MAX_IMG_H, -1), kp_mod=4)
-        if frames.shape[2] > MAX_IMG_W:
-            frames = flex_resize_video(frames, (-1, MAX_IMG_W), kp_mod=4)
+        frames = resize_to_fit(frames, flex_resize_video)
         raw_imgs = [frame for frame in frames]
     elif inputs_type == 'imgs':
         img_fns = list(inputs_path.glob('*.*'))
@@ -65,11 +78,7 @@ def load_inputs(args, MAX_IMG_W=1920, MAX_IMG_H=1080):
         raw_imgs = []
         for fn in img_fns:
             img, _ = load_img(fn)
-            if img.shape[0] > MAX_IMG_H:
-                img = flex_resize_img(img, (MAX_IMG_H, -1), kp_mod=4)
-            if img.shape[1] > MAX_IMG_W:
-                img = flex_resize_img(img, (-1, MAX_IMG_W), kp_mod=4)
-            raw_imgs.append(img)
+            raw_imgs.append(resize_to_fit(img, flex_resize_img))
         inputs_meta['img_fns'] = img_fns
     else:
         raise ValueError(f'Unsupported inputs type: {inputs_type}.')
