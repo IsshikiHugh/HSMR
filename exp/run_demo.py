@@ -45,6 +45,7 @@ def main():
     with monitor('Recovery'):
         get_logger(brief=True).info(f'🏃 Recovering with B={args.rec_bs}...')
         pd_params, pd_cam_t = [], []
+        skin_verts = None
         for bw in asb(total=len(patches), bs_scope=args.rec_bs, enable_tqdm=True):
             patches_i = patches[bw.sid:bw.eid]  # (N, 256, 256, 3)
             patches_normalized_i = (patches_i - IMG_MEAN_255) / IMG_STD_255  # (N, 256, 256, 3)
@@ -53,6 +54,12 @@ def main():
                 outputs = pipeline(patches_normalized_i)
             pd_params.append({k: v.detach().cpu().clone() for k, v in outputs['pd_params'].items()})
             pd_cam_t.append(outputs['pd_cam_t'].detach().cpu().clone())
+            if args.ignore_skel:
+                # Recovery already returns CPU skin vertices in patch order.
+                verts = outputs['pd_skin_verts']
+                if skin_verts is None:
+                    skin_verts = verts.new_empty((len(patches), *verts.shape[1:]))
+                skin_verts[bw.sid:bw.eid] = verts
 
         pd_params = assemble_dict(pd_params, expand_dim=False)  # [{k:[x]}, {k:[y]}] -> {k:[x, y]}
         pd_cam_t = torch.cat(pd_cam_t, dim=0)
@@ -62,14 +69,16 @@ def main():
             }
 
         get_logger(brief=True).info(f'🤌 Preparing meshes...')
-        m_skin, m_skel = prepare_mesh(pipeline, pd_params)
+        if args.ignore_skel:
+            m_skin = {'v': skin_verts, 'f': pipeline.skel_model.skin_f}
+            m_skel = None
+        else:
+            m_skin, m_skel = prepare_mesh(pipeline, pd_params)
         get_logger(brief=True).info(f'🏁 Done.')
 
 
     # ⛩️ 3. Postprocess.
     with monitor('Visualization'):
-        if args.ignore_skel:
-            m_skel = None
         results, full_cam_t = visualize_full_img(pd_cam_t, raw_imgs, det_meta, m_skin, m_skel, args.have_caption)
         dump_data['full_cam_t'] = full_cam_t
         # Save rendering and dump results.
