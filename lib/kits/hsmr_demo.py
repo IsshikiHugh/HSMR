@@ -92,12 +92,12 @@ def imgs_det2patches(imgs, dets, downsample_ratios, max_instances_per_img):
             bbx_cs_per_img.append(None)
             get_logger(brief=True).warning(f'No human detection results on image No.{i}.')
 
-    try:
+    if any(n_patch_per_img):
         bbx_cs = np.concatenate([x for x in bbx_cs_per_img if x is not None], axis=0)  # (N, 3), center-scale bounding boxes
         patches = np.concatenate([x for x in patches_per_img if x is not None], axis=0)  # (N, 256, 256, 3)
-    except:
-        get_logger(brief=True).error(f'🚫 No human instance detected. Please ensure the validity of your inputs!')
-        exit(-1)
+    else:
+        bbx_cs = np.empty((0, 3), dtype=np.float32)
+        patches = np.empty((0, 256, 256, 3), dtype=np.float32)
 
     det_meta = {
             'n_patch_per_img' : n_patch_per_img,
