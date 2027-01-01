@@ -30,6 +30,7 @@ def main():
             patches, det_meta = imgs_det2patches(raw_imgs, *detector_outputs, args.max_instances)  # N * (256, 256, 3)
         if len(patches) == 0:
             get_logger(brief=True).error(f'🚫 No human instance detected. Please ensure the validity of your inputs!')
+            return -1
         get_logger(brief=True).info(f'🔍 Totally {len(patches)} human instances are detected.')
 
 
@@ -101,4 +102,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
