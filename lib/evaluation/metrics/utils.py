@@ -72,8 +72,11 @@ def similarity_align_to(
     R = V @ (Z @ U.transpose(-1, -2)) # (B', 3, 3)
 
     # 5. Recover scales.
-    traces = [torch.trace(x)[None] for x in (R @ K)]
-    scales = torch.cat(traces) / var1 # (B',)
+    diagonal = (R @ K).diagonal(dim1=-2, dim2=-1)
+    # Match torch.trace's wider accumulation for float32 inputs on CPU.
+    acc_dtype = torch.float64 if diagonal.device.type == 'cpu' and diagonal.dtype == torch.float32 else diagonal.dtype
+    traces = diagonal.sum(dim=-1, dtype=acc_dtype).to(diagonal.dtype)
+    scales = traces / var1 # (B',)
     scales = scales[..., None, None] # (B', 1, 1)
 
     # 6. Recover translation.
