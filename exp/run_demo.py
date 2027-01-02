@@ -98,11 +98,12 @@ def main():
         elif inputs_meta['type'] == 'imgs':
             img_names = [f'{pipeline.name}-{fn.name}' for fn in inputs_meta['img_fns']]
             # Dump data for each image separately, here `i` refers to images, `j` refers to image patches.
+            # Slice boxes like the predictions so empty images get a numeric (0, 3) array.
+            dump_data['bbx_cs'] = det_meta['bbx_cs']
             cur_patch_j = 0
             for i, img_name in enumerate(tqdm(img_names, desc='Saving images')):
                 n_patch_cur_img = det_meta['n_patch_per_img'][i]
                 dump_results_i = {k: v[cur_patch_j:cur_patch_j+n_patch_cur_img] for k, v in dump_data.items()}
-                dump_results_i['bbx_cs'] = det_meta['bbx_cs_per_img'][i]
                 cur_patch_j += n_patch_cur_img
                 save_img(results[i], outputs_root / f'{img_name}.jpg')
                 np.savez(outputs_root / f'{img_name}.npz', **dump_results_i)
