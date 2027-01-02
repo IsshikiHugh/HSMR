@@ -111,7 +111,7 @@ class UniformEvaluator():
                 pck_thresholds = [0.05, 0.1]
 
             self.accuracy_std = HMR2Evaluator(
-                dataset_length = int(1e8),
+                dataset_length = len(data['dataset']),
                 keypoint_list  = data['dataset']._kp_list_,
                 pelvis_ind     = 39,
                 metrics        = metrics,
